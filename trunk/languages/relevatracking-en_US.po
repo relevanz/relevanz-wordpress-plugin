@@ -133,3 +133,39 @@ msgstr ""
 #, php-format
 msgid "Last call from releva.nz: %s"
 msgstr ""
+
+#: admin/class-relevatracking-admin.php:214
+msgid "the main API key"
+msgstr ""
+
+#. translators: 1: language name, 2: "the main API key" or another language name
+#: admin/class-relevatracking-admin.php:222
+#, php-format
+msgid "%1$s: This API key is already used for %2$s. Every language needs its own API key; leave the field empty to use the main API key."
+msgstr ""
+
+#: admin/partials/admin-menu.php:86
+msgid "Languages (WPML)"
+msgstr ""
+
+#. translators: %s: name of the WPML default language
+#: admin/partials/admin-menu.php:88
+#, php-format
+msgid "The API key above is used for %s (default language) and for every language without its own API key. A language with its own API key gets its own releva.nz campaign with the products of that language."
+msgstr ""
+
+#. translators: %s: language name
+#: admin/partials/admin-menu.php:95
+#, php-format
+msgid "API Key %s"
+msgstr ""
+
+#. translators: %s: campaign ID
+#: admin/partials/admin-menu.php:101
+#, php-format
+msgid "Campaign ID %s"
+msgstr ""
+
+#: admin/partials/admin-menu.php:103
+msgid "Empty: the main API key is used."
+msgstr ""

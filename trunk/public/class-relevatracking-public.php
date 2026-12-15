@@ -36,6 +36,11 @@ class Relevatracking_Public
 	protected $product_ids = array();
 	protected $order_total;
 	protected $order_currency;
+	protected $order_language = '';
+
+	// WPML language the authenticated endpoint request belongs to: the
+	// default language for the main API key, the language for its own key.
+	protected $auth_language = '';
 
 	// Set to true once retargeting_confirmation() has emitted its tags so the
 	// wp_footer fallback path (relevatracking()) doesn't double-fire.
@@ -90,6 +95,15 @@ class Relevatracking_Public
 	{
 		$check = Relevatracking_Admin::verifyApiKey($apikey, $timeout);
 		return $check['status'] === 'valid' ? $check['user_id'] : null;
+	}
+
+	/**
+	 * Campaign of a WPML language: its own key's client_id, else the main one.
+	 */
+	protected static function clientIdForLanguage($language)
+	{
+		$key = Relevatracking_Languages::keyFor($language);
+		return $key ? $key['client_id'] : self::load_client_id();
 	}
 
 	/**
@@ -177,7 +191,8 @@ class Relevatracking_Public
 	}
 
 	/**
-	 * Timing-safe compare of the auth hash query parameter against md5(apikey:client_id).
+	 * Timing-safe compare of the auth hash query parameter against
+	 * md5(apikey:client_id) of the main key or of a WPML language's own key.
 	 */
 	protected function checkAuth($allow_admin = false)
 	{
@@ -185,6 +200,7 @@ class Relevatracking_Public
 		// (callback, export) directly for diagnostics. Never for the tag push —
 		// that would let a cross-site POST rewrite the Additional HTML.
 		if ($allow_admin && current_user_can('manage_options')) {
+			$this->auth_language = Relevatracking_Languages::currentLanguage();
 			return true;
 		}
 
@@ -193,11 +209,19 @@ class Relevatracking_Public
 		$auth = isset($_GET['auth']) ? (string)$_GET['auth'] : '';
 		$expected = md5($apikey . ':' . $client_id);
 
-		if ($apikey === '' || $client_id === '' || !hash_equals($expected, $auth)) {
-			$this->sendUnauthorized();
-			return false;
+		if ($apikey !== '' && $client_id !== '' && hash_equals($expected, $auth)) {
+			$this->auth_language = Relevatracking_Languages::defaultLanguage();
+			return true;
 		}
-		return true;
+
+		$language = Relevatracking_Languages::languageForAuth($auth);
+		if ($language !== null) {
+			$this->auth_language = $language;
+			return true;
+		}
+
+		$this->sendUnauthorized();
+		return false;
 	}
 
 	protected function sendNoStoreHeaders($contentType = 'application/json')
@@ -400,6 +424,9 @@ class Relevatracking_Public
 		if (!$this->checkAuth(true)) {
 			return;
 		}
+
+		// WPML: export the catalogue of the language the key belongs to.
+		Relevatracking_Languages::switchTo($this->auth_language);
 
 		$format          = isset($_GET['format']) ? strtolower((string)$_GET['format']) : 'csv';
 		if (!in_array($format, array('csv', 'json'), true)) { $format = 'csv'; }
@@ -681,6 +708,7 @@ class Relevatracking_Public
 	 */
 	public function relevatracking()
 	{
+		$this->client_id = self::clientIdForLanguage(Relevatracking_Languages::currentLanguage());
 		if (!$this->client_id || !self::isActive()) {
 			return;
 		}
@@ -821,6 +849,9 @@ class Relevatracking_Public
 
 		$this->load_confirmation_order_id($order_id);
 
+		// WPML: the conversion goes to the campaign of the order's language.
+		$this->client_id = self::clientIdForLanguage($this->order_language !== '' ? $this->order_language : Relevatracking_Languages::currentLanguage());
+
 		if (!$this->client_id || !$this->order_id) {
 			return;
 		}
@@ -887,6 +918,7 @@ class Relevatracking_Public
 		}
 
 		$this->order_id = $order->get_order_number();
+		$this->order_language = Relevatracking_Languages::orderLanguage($order);
 		// Conversion `amount` per dev-guide §10.7.1: net product revenue,
 		// excluding tax, shipping and fees:
 		//   amount = total − total_tax − shipping_net − fees_net
@@ -917,6 +949,11 @@ class Relevatracking_Public
 				$product = wc_get_product($product_id);
 				$id = $product ? $product->get_id() : $product_id;
 				$name = $product ? $product->get_name() : '';
+			}
+			// WPML: WooCommerce Multilingual shows the items in the language of
+			// the current page — report the products of the order's language.
+			if ($id && $this->order_language !== '') {
+				$id = (int)apply_filters('wpml_object_id', $id, 'product', true, $this->order_language);
 			}
 			if ($id) {
 				$this->product_ids[] = $id;

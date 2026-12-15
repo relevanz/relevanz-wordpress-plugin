@@ -139,3 +139,39 @@ msgstr "API-Schlüssel noch nicht geprüft"
 #, php-format
 msgid "Last call from releva.nz: %s"
 msgstr "Letzter Abruf durch releva.nz: %s"
+
+#: admin/class-relevatracking-admin.php:214
+msgid "the main API key"
+msgstr "den Haupt-API-Schlüssel"
+
+#. translators: 1: language name, 2: "the main API key" or another language name
+#: admin/class-relevatracking-admin.php:222
+#, php-format
+msgid "%1$s: This API key is already used for %2$s. Every language needs its own API key; leave the field empty to use the main API key."
+msgstr "%1$s: Dieser API-Schlüssel wird bereits für %2$s verwendet. Jede Sprache braucht einen eigenen API-Schlüssel; lass das Feld leer, um den Haupt-API-Schlüssel zu verwenden."
+
+#: admin/partials/admin-menu.php:86
+msgid "Languages (WPML)"
+msgstr "Sprachen (WPML)"
+
+#. translators: %s: name of the WPML default language
+#: admin/partials/admin-menu.php:88
+#, php-format
+msgid "The API key above is used for %s (default language) and for every language without its own API key. A language with its own API key gets its own releva.nz campaign with the products of that language."
+msgstr "Der API-Schlüssel oben gilt für %s (Standardsprache) und für jede Sprache ohne eigenen API-Schlüssel. Eine Sprache mit eigenem API-Schlüssel bekommt eine eigene releva.nz-Kampagne mit den Produkten dieser Sprache."
+
+#. translators: %s: language name
+#: admin/partials/admin-menu.php:95
+#, php-format
+msgid "API Key %s"
+msgstr "API-Schlüssel %s"
+
+#. translators: %s: campaign ID
+#: admin/partials/admin-menu.php:101
+#, php-format
+msgid "Campaign ID %s"
+msgstr "Kampagnen-ID %s"
+
+#: admin/partials/admin-menu.php:103
+msgid "Empty: the main API key is used."
+msgstr "Leer: Der Haupt-API-Schlüssel wird verwendet."

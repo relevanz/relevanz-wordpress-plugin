@@ -4,7 +4,7 @@ Tags: e-commerce, sales, advertising, marketing, retargeting, remarketing
 Requires at least: 4.5
 Tested up to: 7.1
 Requires PHP: 7.0
-Stable tag: 2.3.0
+Stable tag: 2.4.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -111,3 +111,7 @@ Viele häufig gestellte Fragen findest du in unserer [Knowledge Base](https://he
 * Declares compatibility with WooCommerce HPOS and cart/checkout blocks
 * Uninstall removes the plugin settings (on multisite from every site)
 * Tested with WordPress 6.9 and 7.1, WooCommerce 11.0 and 11.1
+
+= 2.4.0 =
+* WPML: every language can get its own API key, i.e. its own releva.nz campaign. Pixels use the campaign of the page language, conversions the campaign of the order language, and the product export returns the products of the key's language with that language's links and, with WooCommerce Multilingual multi-currency, prices in that language's currency. Languages without their own key keep using the main API key.
+* Tested with WPML 5.1 and WooCommerce Multilingual 5.6

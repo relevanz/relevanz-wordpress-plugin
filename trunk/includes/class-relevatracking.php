@@ -109,6 +109,11 @@ class Relevatracking {
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-relevatracking-i18n.php';
 
 		/**
+		 * WPML support: per-language API keys.
+		 */
+		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'includes/class-relevatracking-languages.php';
+
+		/**
 		 * The class responsible for defining all actions that occur in the admin area.
 		 */
 		require_once plugin_dir_path( dirname( __FILE__ ) ) . 'admin/class-relevatracking-admin.php';

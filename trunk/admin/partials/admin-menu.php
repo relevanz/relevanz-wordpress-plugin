@@ -13,6 +13,8 @@ $scope_label   = $this->get_scope_label();
 $shared_sites  = $this->get_sites_sharing_api_key();
 $client_id     = (string) get_option( 'relevatracking_client_id' );
 $last_callback = (int) get_option( 'relevatracking_last_callback' );
+$languages     = Relevatracking_Languages::additionalLanguages();
+$language_keys = Relevatracking_Languages::keys();
 ?>
 <div class="wrap">
 
@@ -78,6 +80,33 @@ $last_callback = (int) get_option( 'relevatracking_last_callback' );
 											</small>
 										</td>
 									</tr>
+
+									<?php if ( $languages ): ?>
+										<tr valign="top">
+											<th scope="row"><?php _e( 'Languages (WPML)', $this->plugin_name ) ?></th>
+											<td>
+												<?php /* translators: %s: name of the WPML default language */ echo esc_html( sprintf( __( 'The API key above is used for %s (default language) and for every language without its own API key. A language with its own API key gets its own releva.nz campaign with the products of that language.', $this->plugin_name ), Relevatracking_Languages::defaultLanguageName() ) ) ?>
+											</td>
+										</tr>
+										<?php foreach ( $languages as $code => $name ): ?>
+											<?php $language_key = isset( $language_keys[ $code ] ) ? $language_keys[ $code ] : array( 'api_key' => '', 'client_id' => '' ) ?>
+											<tr valign="top">
+												<th scope="row">
+													<label for="relevatracking_language_keys_<?php echo esc_attr( $code ) ?>"><?php /* translators: %s: language name */ echo esc_html( sprintf( __( 'API Key %s', $this->plugin_name ), $name ) ) ?></label>
+												</th>
+												<td>
+													<input type="text" name="<?php echo esc_attr( Relevatracking_Languages::OPTION . '[' . $code . ']' ) ?>" id="relevatracking_language_keys_<?php echo esc_attr( $code ) ?>" value="<?php echo esc_attr( $language_key['api_key'] ) ?>" size="40">
+													<small>
+														<?php if ( $language_key['client_id'] !== '' ): ?>
+															<?php /* translators: %s: campaign ID */ echo esc_html( sprintf( __( 'Campaign ID %s', $this->plugin_name ), $language_key['client_id'] ) ) ?>
+														<?php else: ?>
+															<?php _e( 'Empty: the main API key is used.', $this->plugin_name ) ?>
+														<?php endif ?>
+													</small>
+												</td>
+											</tr>
+										<?php endforeach ?>
+									<?php endif ?>
 								<?php endif ?>
 
 							<?php elseif ( $option['type'] == 'checkbox' ): ?>

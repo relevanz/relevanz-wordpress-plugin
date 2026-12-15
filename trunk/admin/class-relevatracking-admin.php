@@ -121,6 +121,7 @@ class Relevatracking_Admin
         foreach ($this->options as $option) {
             register_setting($this->get_id() . '_group', $this->get_id() . '_' . $option['name'], array($this, $callbacks[$option['name']]));
         }
+        register_setting($this->get_id() . '_group', Relevatracking_Languages::OPTION, array($this, 'language_keys_validate'));
     }
 
     /**
@@ -171,6 +172,79 @@ class Relevatracking_Admin
         }
         add_settings_error($this->plugin_name, 'api_key', $message, 'error');
         return $done[$key] = $previous;
+    }
+
+    /**
+     * Sanitize callback for the WPML language keys. A changed key is validated
+     * against the backend like the main key; on failure the language keeps its
+     * previous key. An empty field removes the key (main key applies again).
+     */
+    public function language_keys_validate($input)
+    {
+        // Runs twice when the option is created (update_option -> add_option).
+        static $done = null;
+        if ($done !== null) {
+            return $done;
+        }
+
+        $previous = Relevatracking_Languages::keys();
+        // No language fields in the form (WPML inactive): keep the stored keys.
+        if (!is_array($input)) {
+            return $done = $previous;
+        }
+
+        $result = $previous;
+        $main = (string)get_option('relevatracking_api_key');
+        $languages = Relevatracking_Languages::additionalLanguages();
+        foreach ($languages as $code => $name) {
+            if (!array_key_exists($code, $input)) {
+                continue;
+            }
+            $key = sanitize_text_field((string)$input[$code]);
+            $old = isset($previous[$code]) ? $previous[$code] : null;
+
+            if ($key === '') {
+                unset($result[$code]);
+                continue;
+            }
+            if ($old && $old['api_key'] === $key && !empty($old['client_id'])) {
+                continue;
+            }
+
+            $used_by = $key === $main ? __('the main API key', $this->plugin_name) : '';
+            foreach ($result as $other => $entry) {
+                if ($other !== $code && isset($entry['api_key']) && $entry['api_key'] === $key) {
+                    $used_by = isset($languages[$other]) ? $languages[$other] : $other;
+                }
+            }
+            if ($used_by !== '') {
+                /* translators: 1: language name, 2: "the main API key" or another language name */
+                $message = sprintf(__('%1$s: This API key is already used for %2$s. Every language needs its own API key; leave the field empty to use the main API key.', $this->plugin_name), $name, $used_by);
+            } else {
+                $check = self::verifyApiKey($key);
+                if ($check['status'] === 'valid') {
+                    $result[$code] = array('api_key' => $key, 'client_id' => $check['user_id']);
+                    continue;
+                }
+                switch ($check['status']) {
+                    case 'unreachable':
+                        $message = __('Could not reach releva.nz, please retry.', $this->plugin_name);
+                        break;
+                    case 'error':
+                        /* translators: 1: HTTP status code, 2: error message from releva.nz */
+                        $message = sprintf(__('releva.nz returned an error (HTTP %1$s): %2$s', $this->plugin_name), $check['http_code'], $check['message']);
+                        break;
+                    default:
+                        $message = __('Invalid Key!', $this->plugin_name);
+                }
+                $message = $name . ': ' . $message;
+            }
+            if ($old) {
+                $message .= ' ' . __('The previously saved API key is still in use.', $this->plugin_name);
+            }
+            add_settings_error($this->plugin_name, 'language_key_' . $code, $message, 'error');
+        }
+        return $done = $result;
     }
 
     /**

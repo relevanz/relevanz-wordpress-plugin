@@ -33,7 +33,7 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 // Dev guide §3.4: remove the configuration on uninstall (no call to releva.nz).
 // Options are stored per site, so on multisite every site is cleaned up.
 function relevatracking_delete_options() {
-	foreach ( array( 'api_key', 'client_id', 'additional_html', 'active', 'last_callback' ) as $name ) {
+	foreach ( array( 'api_key', 'client_id', 'additional_html', 'active', 'last_callback', 'language_keys' ) as $name ) {
 		delete_option( 'relevatracking_' . $name );
 	}
 }
