@@ -2,9 +2,9 @@
 Contributors: relevanz
 Tags: e-commerce, sales, advertising, marketing, retargeting, remarketing
 Requires at least: 4.5
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.0
-Stable tag: 2.4.0
+Stable tag: 2.4.1
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -115,3 +115,10 @@ Viele häufig gestellte Fragen findest du in unserer [Knowledge Base](https://he
 = 2.4.0 =
 * WPML: every language can get its own API key, i.e. its own releva.nz campaign. Pixels use the campaign of the page language, conversions the campaign of the order language, and the product export returns the products of the key's language with that language's links and, with WooCommerce Multilingual multi-currency, prices in that language's currency. Languages without their own key keep using the main API key.
 * Tested with WPML 5.1 and WooCommerce Multilingual 5.6
+
+= 2.4.1 =
+* Tested with WordPress 7.2 and WooCommerce 11.3 (and every WordPress version from 6.6 on)
+* Product export: GTIN is read from WooCommerce's own "GTIN, UPC, EAN or ISBN" field (WooCommerce 9.2+), before the meta fields of GTIN plugins
+* Additional HTML with several script blocks works (on current WordPress versions it broke the tracking script, so no pixel fired)
+* PHP 8.4 / 8.5: no more deprecation notices (key validation now uses the WordPress HTTP API, CSV export)
+* Removed an unused third-party library and unused admin code

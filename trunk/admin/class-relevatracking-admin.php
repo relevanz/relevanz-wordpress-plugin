@@ -57,7 +57,6 @@ class Relevatracking_Admin
 
         //add_action( 'admin_init', array( $this, 'register_settings' ) );
         //add_action( 'admin_menu', array( $this, 'add_admin_menu_item' ) );
-        //add_action( 'admin_notices', array( $this, 'render_admin_notices' ) );
     }
 
     protected $options = array();
@@ -85,13 +84,13 @@ class Relevatracking_Admin
             'apikey'       => $apikey,
             'callback-url' => site_url('?releva_action=callback'),
         );
-        $data = self::getUrl(self::RELEVATRC_KEY_URL . '?' . http_build_query($queryParams), $timeout);
-        if ($data['errno'] || $data['response'] === false) {
+        $data = wp_remote_get(self::RELEVATRC_KEY_URL . '?' . http_build_query($queryParams), array('timeout' => $timeout));
+        if (is_wp_error($data)) {
             return array('status' => 'unreachable');
         }
 
-        $code = isset($data['info']['http_code']) ? (int)$data['info']['http_code'] : 0;
-        $response = json_decode($data['response']);
+        $code = (int)wp_remote_retrieve_response_code($data);
+        $response = json_decode(wp_remote_retrieve_body($data));
         if (($code === 200 || $code === 304) && is_object($response) && isset($response->user_id) && is_numeric($response->user_id)) {
             return array('status' => 'valid', 'user_id' => (string)$response->user_id);
         }
@@ -389,102 +388,6 @@ class Relevatracking_Admin
         include plugin_dir_path(__FILE__) . 'partials/' . $view_file . '.php';
         $result = ob_get_contents();
         ob_end_clean();
-        return $result;
-    }
-
-    public function add_admin_notice_OLD($text)
-    {
-        $this->admin_notices[] = __($text, $this->get_id());
-    }
-
-    /**
-     * @version 1.1.0
-     */
-    public function add_admin_notice($text, $type = 'success')
-    {
-        $valid_types = array();
-        $valid_types[] = 'success';
-        $valid_types[] = 'error';
-        if (in_array($type, $valid_types)) {
-            $notice = array();
-            $notice['text'] = __($text, $this->get_id());
-            $notice['type'] = $type;
-            $this->admin_notices[] = $notice;
-        }
-    }
-
-    public function render_admin_notices()
-    {
-        return;
-        static $once = false;
-        echo $this->render('admin-notices');
-        $once = true;
-    }
-
-    public function butler_get($name, $array = false, $default = null)
-    {
-        if ($array === false) {
-            $array = $_GET;
-        }
-
-        if ((is_string($name) || is_numeric($name)) && !is_float($name)) {
-            if (is_array($array) && isset($array[$name])) {
-                return $array[$name];
-            } elseif (is_object($array) && isset($array->$name)) {
-                return $array->$name;
-            } elseif (is_string($array)) {
-                if ($name == $array) {
-                    return true;
-                } else {
-                    return false;
-                }
-            }
-        }
-
-        return $default;
-    }
-
-    public function add_message($text, $type = '', $position = null)
-    {
-        $message = array();
-        $message['text'] = $text;
-        $message['type'] = $type;
-
-        if (isset($position)) {
-            $messages_1 = array_slice($this->messages, 0, $position);
-            $messages_2 = array_slice($this->messages, $position, count($this->messages) - $position);
-            $this->messages = array_merge($messages_1, array($message), $messages_2);
-        } else {
-            $this->messages[] = $message;
-        }
-    }
-
-    public function get_messages()
-    {
-        return $this->messages;
-    }
-
-    private static function getUrl($url, $timeout = 5)
-    {
-        $curl_opts = array(
-            CURLOPT_URL => $url,
-            CURLOPT_TIMEOUT => $timeout,
-            CURLOPT_RETURNTRANSFER => true,
-        );
-        $ch = curl_init();
-        curl_setopt_array($ch, $curl_opts);
-        $response = curl_exec($ch);
-        $errno = curl_errno($ch);
-        $error = curl_error($ch);
-        $info = curl_getinfo($ch);
-        curl_close($ch);
-
-        $result = array(
-            'response' => $response,
-            'info' => $info,
-            'errno' => $errno,
-            'error' => $error,
-        );
         return $result;
     }
 

@@ -500,13 +500,14 @@ class Relevatracking_Public
 			'quantity', 'link', 'image', 'lastUpdate',
 		);
 		$op = fopen('php://output', 'wb');
-		fputcsv($op, $header, ',', '"');
+		// The escape character is passed explicitly: PHP 8.4 deprecates relying on its default.
+		fputcsv($op, $header, ',', '"', '\\');
 		foreach ($rows as $row) {
 			$ordered = array();
 			foreach ($header as $col) {
 				$ordered[] = isset($row[$col]) ? $row[$col] : '';
 			}
-			fputcsv($op, $ordered, ',', '"');
+			fputcsv($op, $ordered, ',', '"', '\\');
 		}
 		fclose($op);
 		exit;
@@ -653,6 +654,13 @@ class Relevatracking_Public
 
 	protected static function extractGtin($product, $variation)
 	{
+		// WooCommerce 9.2+: the native "GTIN, UPC, EAN or ISBN" field.
+		foreach (array($variation, $product) as $p) {
+			if ($p && method_exists($p, 'get_global_unique_id') && (string)$p->get_global_unique_id() !== '') {
+				return (string)$p->get_global_unique_id();
+			}
+		}
+
 		$candidates = array('_gtin', 'gtin', '_ean', 'ean', '_upc', 'upc');
 		$ids = array();
 		if ($variation) { $ids[] = $variation->get_id(); }
@@ -984,6 +992,23 @@ class Relevatracking_Public
 		          'var relevanzAnonymousURL = ' . wp_json_encode((string)$anonUrl) . ';' .
 		          'var relevanzOrderTrackerURL = ' . wp_json_encode((string)$orderTrackerUrl) . ';';
 		wp_add_inline_script($this->plugin_name, $assign, 'before');
-		wp_add_inline_script($this->plugin_name, $this->additional_html, 'before');
+		wp_add_inline_script($this->plugin_name, self::inlineScriptCode($this->additional_html), 'before');
+	}
+
+	/**
+	 * JavaScript of the Additional HTML for the inline config block: the code
+	 * of every <script> element, without the tags. wp_add_inline_script()
+	 * expects plain code — WordPress escapes a "</script>" inside it, so a
+	 * second <script> block would otherwise end up as a syntax error and the
+	 * consent flag would never be set. Additional HTML without <script> tags
+	 * is taken as code as it is.
+	 */
+	public static function inlineScriptCode($html)
+	{
+		$html = (string)$html;
+		if (!preg_match_all('#<script\b[^>]*>(.*?)</script\s*>#is', $html, $m)) {
+			return $html;
+		}
+		return trim(implode("\n", array_map('trim', $m[1])));
 	}
 }

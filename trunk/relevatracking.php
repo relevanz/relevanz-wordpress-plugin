@@ -16,10 +16,10 @@
  * Plugin Name:       releva.nz
  * Plugin URI:        https://releva.nz
  * Description:       Technology for personalized advertising
- * Version:           2.4.0
+ * Version:           2.4.1
  * Requires at least: 4.5
  * Requires PHP:      7.0
- * WC tested up to:   11.1
+ * WC tested up to:   11.3
  * Author:            releva.nz
  * License:           GPL-2.0+
  * License URI:       http://www.gnu.org/licenses/gpl-2.0.txt
@@ -35,7 +35,7 @@ if ( ! defined( 'WPINC' ) ) {
  * Current plugin version — the single source of truth in code (dev guide §15.1);
  * must match the `Version:` header above.
  */
-define( 'RELEVATRACKING_VERSION', '2.4.0' );
+define( 'RELEVATRACKING_VERSION', '2.4.1' );
 
 /**
  * Declare compatibility with WooCommerce HPOS (custom order tables) and the

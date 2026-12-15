@@ -161,7 +161,6 @@ class Relevatracking {
 
         $this->loader->add_action( 'admin_init', $plugin_admin, 'register_settings' );
 		$this->loader->add_action( 'admin_menu', $plugin_admin, 'add_admin_menu_item' );
-		$this->loader->add_action( 'admin_notices', $plugin_admin, 'render_admin_notices' );
 	}
 
 	/**

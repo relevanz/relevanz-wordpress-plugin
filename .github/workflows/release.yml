@@ -1,0 +1,155 @@
+# Publishes the plugin for merchants who do not install it from the WordPress plugin directory.
+# A tag v<version> (e.g. v2.4.1) builds the installable zip and uploads it to
+#   https://storage.googleapis.com/relevanz-plugin-downloads/wordpress/
+#     releva-nz-<version>.zip   every release, kept
+#     latest.zip, latest.json   the newest release (not for pre-releases such as v2.5.0-rc.1)
+# and creates the GitHub release with the changelog entry of that version (trunk/README.txt).
+# Google Cloud access: workload identity provider github-plugin-releases in project alien-bruin-242915,
+# which only accepts tags v* of relevanz/* repositories. No key is stored in GitHub.
+#
+# The job `wordpress-org` commits the same release to the WordPress plugin directory
+# (https://plugins.svn.wordpress.org/releva-nz: trunk + tags/<version>). It runs only when the
+# repository secrets SVN_USERNAME and SVN_PASSWORD are set, and never for pre-releases.
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+
+env:
+  PLUGIN: wordpress
+  ZIP_PREFIX: releva-nz
+  SOURCE: trunk
+  BUCKET: relevanz-plugin-downloads
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      # Actions pinned to commits: they hold write access to the download bucket.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Version of the tag and of the plugin must match
+        id: version
+        run: |
+          TAG="${GITHUB_REF_NAME#v}"
+          HEADER=$(grep -oP '^ \* Version:\s+\K\S+' "$SOURCE/relevatracking.php")
+          CONSTANT=$(grep -oP "define\( 'RELEVATRACKING_VERSION', '\K[^']+" "$SOURCE/relevatracking.php")
+          STABLE=$(grep -oP '^Stable tag:\s+\K\S+' "$SOURCE/README.txt")
+          echo "tag $TAG, header $HEADER, constant $CONSTANT, stable tag $STABLE"
+          BASE="${TAG%%-*}"
+          [ "$HEADER" = "$BASE" ] && [ "$CONSTANT" = "$BASE" ] && [ "$STABLE" = "$BASE" ] || { echo "::error::tag $TAG does not match plugin version $HEADER / $CONSTANT / $STABLE"; exit 1; }
+          grep -q "^= $BASE =$" "$SOURCE/README.txt" || { echo "::error::no changelog entry '= $BASE =' in README.txt"; exit 1; }
+          echo "version=$TAG" >> "$GITHUB_OUTPUT"
+          # v2.5.0-rc.1 and the like are published, but do not become latest
+          [ "$TAG" = "$BASE" ] && echo "prerelease=false" >> "$GITHUB_OUTPUT" || echo "prerelease=true" >> "$GITHUB_OUTPUT"
+
+      - name: PHP lint (oldest supported PHP and current)
+        run: |
+          for v in 7.0 8.5; do
+            docker run --rm -v "$PWD/$SOURCE:/src:ro" php:$v-cli sh -c 'find /src -name "*.php" -print0 | xargs -0 -n1 php -l' | grep -v '^No syntax errors' && exit 1 || true
+          done
+
+      - name: Build the zip
+        id: zip
+        run: |
+          FILE="$ZIP_PREFIX-${{ steps.version.outputs.version }}.zip"
+          # The folder in the zip is the plugin slug of the WordPress plugin directory.
+          git archive --format=zip --prefix=releva-nz/ -o "$FILE" "HEAD:$SOURCE"
+          unzip -Z1 "$FILE" | grep -qx 'releva-nz/relevatracking.php'
+          [ "$(unzip -Z1 "$FILE" | cut -d/ -f1 | sort -u)" = "releva-nz" ]
+          echo "file=$FILE" >> "$GITHUB_OUTPUT"
+          echo "sha256=$(sha256sum "$FILE" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "size=$(stat -c%s "$FILE")" >> "$GITHUB_OUTPUT"
+
+      - uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3.0.0
+        with:
+          workload_identity_provider: projects/171992564146/locations/global/workloadIdentityPools/github-actions/providers/github-plugin-releases
+          service_account: plugin-releases@alien-bruin-242915.iam.gserviceaccount.com
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3.0.1
+
+      - name: Upload the versioned zip
+        run: |
+          gcloud storage cp "${{ steps.zip.outputs.file }}" "gs://$BUCKET/$PLUGIN/${{ steps.zip.outputs.file }}" \
+            --cache-control="public, max-age=86400" --content-type=application/zip
+
+      - name: Point latest to this release
+        if: steps.version.outputs.prerelease == 'false'
+        run: |
+          cat > latest.json <<JSON
+          {
+            "plugin": "$PLUGIN",
+            "version": "${{ steps.version.outputs.version }}",
+            "released": "$(date -u +%Y-%m-%dT%H:%M:%SZ)",
+            "file": "${{ steps.zip.outputs.file }}",
+            "url": "https://storage.googleapis.com/$BUCKET/$PLUGIN/${{ steps.zip.outputs.file }}",
+            "sha256": "${{ steps.zip.outputs.sha256 }}",
+            "size": ${{ steps.zip.outputs.size }}
+          }
+          JSON
+          # Short cache: after a release the links must serve the new file within a minute.
+          gcloud storage cp "${{ steps.zip.outputs.file }}" "gs://$BUCKET/$PLUGIN/latest.zip" \
+            --cache-control="public, max-age=60" --content-type=application/zip \
+            --content-disposition="attachment; filename=\"${{ steps.zip.outputs.file }}\""
+          gcloud storage cp latest.json "gs://$BUCKET/$PLUGIN/latest.json" \
+            --cache-control="public, max-age=60" --content-type=application/json
+
+      - name: Check the public download
+        run: |
+          URL="https://storage.googleapis.com/$BUCKET/$PLUGIN/${{ steps.zip.outputs.file }}"
+          [ "$(curl -s "$URL" | sha256sum | cut -d' ' -f1)" = "${{ steps.zip.outputs.sha256 }}" ]
+          if [ "${{ steps.version.outputs.prerelease }}" = "false" ]; then
+            [ "$(curl -s "https://storage.googleapis.com/$BUCKET/$PLUGIN/latest.zip?nocache=$RANDOM" | sha256sum | cut -d' ' -f1)" = "${{ steps.zip.outputs.sha256 }}" ]
+          fi
+
+      - name: GitHub release with the changelog entry
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V="${{ steps.version.outputs.version }}"
+          BASE="${V%%-*}"
+          awk -v v="$BASE" '$0 == "= " v " =" {f=1; next} /^= .* =$/ {f=0} f' "$SOURCE/README.txt" > notes.md
+          [ -s notes.md ] || echo "Release $V" > notes.md
+          printf '\n\nDownload: https://storage.googleapis.com/%s/%s/%s\n' "$BUCKET" "$PLUGIN" "${{ steps.zip.outputs.file }}" >> notes.md
+          FLAGS=""
+          [ "${{ steps.version.outputs.prerelease }}" = "true" ] && FLAGS="--prerelease"
+          gh release create "$GITHUB_REF_NAME" "${{ steps.zip.outputs.file }}" --title "$V" --notes-file notes.md $FLAGS
+
+  wordpress-org:
+    needs: release
+    if: needs.release.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    env:
+      SVN_URL: https://plugins.svn.wordpress.org/releva-nz
+      SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
+      SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+      VERSION: ${{ needs.release.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Commit trunk and tags/<version> to the WordPress plugin directory
+        run: |
+          if [ -z "$SVN_USERNAME" ] || [ -z "$SVN_PASSWORD" ]; then
+            echo "::warning::SVN_USERNAME / SVN_PASSWORD are not set — release $VERSION was NOT published to wordpress.org"
+            exit 0
+          fi
+          sudo apt-get install -y -q subversion rsync >/dev/null
+          svn checkout --depth immediates "$SVN_URL" svn >/dev/null
+          svn update --set-depth infinity svn/trunk >/dev/null
+          svn update --set-depth immediates svn/tags >/dev/null
+          [ ! -e "svn/tags/$VERSION" ] || { echo "::error::tags/$VERSION already exists on wordpress.org"; exit 1; }
+          rsync -a --delete --exclude .svn "$SOURCE/" svn/trunk/
+          cd svn
+          svn add --force trunk >/dev/null
+          svn status trunk | awk '/^!/ {print $2}' | xargs -r svn rm >/dev/null
+          svn copy trunk "tags/$VERSION" >/dev/null
+          svn status
+          svn commit -m "Release $VERSION" --non-interactive --no-auth-cache --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
